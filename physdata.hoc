@@ -1,0 +1,152 @@
+load_file ("K01.hoc")	//MEGVÁLTOZTANI		//sejt behívása, topológia.hoc
+load_file ("nrngui.hoc")			//neuron graphical interface meghívása
+
+//fizikális paraméterek
+
+Rms=2590		   	//MEGVÁLTOZTANI			//szóma membrán felületegységenkétni ellenállás
+Rmd=Rms							//dendrit membrán felületegységenkétni ellenállás
+
+kapacitas=20
+axres=200.0			//MEGVÁLTOZTANI			//axiális ellenállás vagyis az Ra
+restmemb=0					//membrán ellenállás vagyis az e_pas
+basalspinefelsz=0.79		//MEGVÁLTOZTANI	
+apicalspinefelsz=1.38		//MEGVÁLTOZTANI	
+basalspinesuruseg=1.057	 	//MEGVÁLTOZTANI	/mikrometer
+apicalspinesuruseg=1.551	//MEGVÁLTOZTANI	/mikrometer
+nrsecdend=21	 		//MEGVÁLTOZTANI, topológia.hoc-ból kinézni és kivonni 1-et		//bazális dendritek száma
+nrsecapic=40			//MEGVÁLTOZTANI, topológia.hoc-ból kinézni és kivonni 1-et		//apikális dendrtiek száma
+wopen("K01.dat")		//MEGVÁLTOZTANI	
+
+
+
+//szóma fizikális paraméterei
+
+access soma					
+
+insert pas
+soma g_pas = 1/Rms
+soma e_pas = restmemb
+
+soma nseg = 1		//MEGVÁLTOZTANI	
+soma diam = 5.671 	//MEGVÁLTOZTANI	
+soma L = 5.671		//MEGVÁLTOZTANI	
+soma Ra = axres
+soma cm = kapacitas
+
+
+
+//dendritek fizikai paraméterei						
+
+for i = 0, nrsecdend {
+	access dend[i]
+	insert pas
+	dend[i] g_pas = 1/Rmd
+	dend[i] e_pas = restmemb
+	dend[i] Ra = axres
+	dend[i] cm = kapacitas
+	}
+
+
+for i = 0, nrsecapic {
+	access apic[i]
+	insert pas
+	apic[i] g_pas = 1/Rmd
+	apic[i] e_pas = restmemb
+	apic[i] Ra = axres
+	apic[i] cm = kapacitas
+	}
+
+v_init = 0
+
+finitialize (v_init)				//fizikai paraméterek ekkor állítódnak be
+
+		
+			//itt nyitja meg azt a file-t ahova adatot akarunk kiírni
+			
+osszesspine=0
+
+
+plusz=-1						//ez a változó számolja az injektálásokat, de mivel elõször a spineok felrakása történik meg az értéke nem fog változni, de értéket kell neki adni mivel kiiratásra kerül
+
+//dendritekre spine-ok felhelyezése
+			
+for a = 0, nrsecdend {
+        access dend[a]
+
+	SNSZUMM=0
+
+	SNSZUMM=dend[a].L*basalspinesuruseg		//hány darab spine van az adott dendrit sectionön
+
+	osszesspine=osszesspine+SNSZUMM
+
+	F=(3.14*dend[a].L*dend[a].diam+SNSZUMM*basalspinefelsz)/(3.14*dend[a].L*dend[a].diam)   //F paraméter meghatározása		
+	
+	dend[a].cm=dend[a].cm*F						//kapacitás változásai
+		
+	dend[a].g_pas=dend[a].g_pas*F					//Rmd változásai
+
+	}		
+
+
+for a = 0, nrsecapic {
+        access apic[a]
+
+	SNSZUMM=0
+
+	SNSZUMM=apic[a].L*apicalspinesuruseg			//hány darab spine van az adott dendrit sectionön
+
+	osszesspine=osszesspine+SNSZUMM
+
+	F=(3.14*apic[a].L*apic[a].diam+SNSZUMM*apicalspinefelsz)/(3.14*apic[a].L*apic[a].diam) //F paraméter meghatározása		
+	
+	apic[a].cm=apic[a].cm*F			//kapacitás változásai	
+	
+	apic[a].g_pas=apic[a].g_pas*F		//Rmd változásai
+
+	}
+
+
+
+//szóma mérési pont beállítás rinput számításhoz
+
+access soma					//szómában mérõ elektród
+
+objref vvecsoma, tvec			//dendrit, soma, idõ adait mérõ vektorok
+vvecsoma = new Vector()
+tvec = new Vector()
+
+objectvar stim1
+soma stim1 = new IClamp(0.5)
+
+soma vvecsoma.record(&v(0.5), dt) 
+tvec.record(&t, dt)
+
+stim1.del = 200
+stim1.dur = 20000
+stim1.amp = 1
+
+v_init = 0
+finitialize ()
+tstop = 10000
+
+run()
+for i=1, 50000 {
+fprint ("%f %f\r\n", vvecsoma.x[i], tvec.x[i])
+}
+
+Rinput=soma.v					//R input értéke
+ 
+print "RINPUT értéke: ", Rinput 
+
+print "összes spineok száma a dendriten: ", osszesspine
+
+access soma  					
+distance()
+
+v_init = 0
+
+finitialize (v_init)
+
+fprint ("\n")
+
+wopen()

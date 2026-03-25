@@ -1,0 +1,304 @@
+load_file ("WT31.hoc")	//MEGVÁLTOZTANI		//sejt behívása, topológia.hoc
+load_file ("nrngui.hoc")			//neuron graphical interface meghívása
+
+//fizikális paraméterek
+
+Rms=5060		   //MEGVÁLTOZTANI			//szóma membrán felületegységenkétni ellenállás
+Rmd=Rms							//dendrit membrán felületegységenkétni ellenállás
+
+kapacitas=0
+axres=200.0			//MEGVÁLTOZTANI			//axiális ellenállás vagyis az Ra
+restmemb=0					//membrán ellenállás vagyis az e_pas
+basalspinefelsz=0.65		//MEGVÁLTOZTANI	
+apicalspinefelsz=0.656		//MEGVÁLTOZTANI	
+basalspinesuruseg=1.607	 	//MEGVÁLTOZTANI	/mikrometer
+apicalspinesuruseg=1.212	//MEGVÁLTOZTANI	/mikrometer
+nrsecdend=14	 	//MEGVÁLTOZTANI, topológia.hoc-ból kinézni és kivonni 1-et		//bazális dendritek száma
+nrsecapic=54		//MEGVÁLTOZTANI, topológia.hoc-ból kinézni és kivonni 1-et		//apikális dendrtiek száma
+wopen("5xUH01 SteadySt.dat")	//MEGVÁLTOZTANI			
+darabolas=37		//kiszámolni
+Rinput=106.98322	//MEGVÁLTOZTANI
+
+
+
+//szóma fizikális paraméterei
+
+access soma					
+
+insert pas
+soma g_pas = 1/Rms
+soma e_pas = restmemb
+
+soma nseg = 1
+soma diam = 6.842 	//MEGVÁLTOZTANI	
+soma L = 6.842		//MEGVÁLTOZTANI	
+soma Ra = axres
+soma cm = kapacitas
+
+
+
+//dendritek fizikai paraméterei						
+
+for i = 0, nrsecdend {
+	access dend[i]
+	insert pas
+	dend[i] g_pas = 1/Rmd
+	dend[i] e_pas = restmemb
+	dend[i] Ra = axres
+	dend[i] cm = kapacitas
+	}
+
+
+for i = 0, nrsecapic {
+	access apic[i]
+	insert pas
+	apic[i] g_pas = 1/Rmd
+	apic[i] e_pas = restmemb
+	apic[i] Ra = axres
+	apic[i] cm = kapacitas
+	}
+
+v_init = 0
+
+finitialize (v_init)				//fizikai paraméterek ekkor állítódnak be
+
+		
+			//itt nyitja meg azt a file-t ahova adatot akarunk kiírni
+			
+osszesspine=0
+
+
+plusz=-1						//ez a változó számolja az injektálásokat, de mivel elõször a spineok felrakása történik meg az értéke nem fog változni, de értéket kell neki adni mivel kiiratásra kerül
+
+//dendritekre spine-ok felhelyezése
+			
+for a = 0, nrsecdend {
+        access dend[a]
+
+	SNSZUMM=0
+
+	SNSZUMM=dend[a].L*basalspinesuruseg		//hány darab spine van az adott dendrit sectionön
+
+	osszesspine=osszesspine+SNSZUMM
+
+	F=(3.14*dend[a].L*dend[a].diam+SNSZUMM*basalspinefelsz)/(3.14*dend[a].L*dend[a].diam)   //F paraméter meghatározása		
+	
+	dend[a].cm=dend[a].cm*F						//kapacitás változásai
+		
+	dend[a].g_pas=dend[a].g_pas*F					//Rmd változásai
+
+	}		
+
+
+for a = 0, nrsecapic {
+        access apic[a]
+
+	SNSZUMM=0
+
+	SNSZUMM=apic[a].L*apicalspinesuruseg			//hány darab spine van az adott dendrit sectionön
+
+	osszesspine=osszesspine+SNSZUMM
+
+	F=(3.14*apic[a].L*apic[a].diam+SNSZUMM*apicalspinefelsz)/(3.14*apic[a].L*apic[a].diam) //F paraméter meghatározása		
+	
+	apic[a].cm=apic[a].cm*F			//kapacitás változásai	
+	
+	apic[a].g_pas=apic[a].g_pas*F		//Rmd változásai
+
+	}
+
+
+
+
+//szóma mérési pont beállítás rinput számításhoz
+
+objectvar stim1
+access soma  					
+distance()
+
+
+for a = 0, nrsecdend {
+        access dend[a]
+        parts=1
+	abc=0
+
+	if (dend[a].L>darabolas) {
+		
+		parts=int (dend[a].L/darabolas)+1
+		print (parts)
+		if (parts>=2){
+			dend[a] nseg=3
+			if (parts>=3){
+				dend[a] nseg=5
+				if (parts>=5){
+					dend[a] nseg=7
+					if (parts>=7)   {
+							dend[a] nseg=9
+							if (parts>=9)   {
+								dend[a] nseg=11
+								if (parts>=11) {
+										dend[a] nseg=13
+										if (parts>=13) {
+											dend[a] nseg=15
+											if (parts>=15) {
+												dend[a] nseg=17
+												if (parts>=17) {
+														dend[a] nseg=19
+														if (parts>=19) {
+															dend[a] nseg=21
+															if (parts>=21) {
+																	dend[a] nseg=23
+																	}
+															}
+														}
+													}
+												}
+										}
+									}
+							}
+					     }
+				    }
+			    }
+		}	
+
+	access soma
+	distance()		
+
+	v_init = 0
+	finitialize (v_init)
+
+	for q = 1,parts {
+		access dend[a]
+		v_init = 0
+		finitialize (v_init)
+
+		darabolashelye=0	// darabolás helyét jelölõ változó, ami a parts aktuális értéke szerint kap értéket
+
+		if (parts==1) {
+			darabolashelye=0.5
+			}
+		if (parts!=1) {
+			darabolashelye=q*1/parts
+			}
+	
+		plusz=plusz+1
+		
+		objectvar stim1
+		dend[a] stim1=new IClamp(darabolashelye)
+        	stim1.del = 0		
+		stim1.dur = 6
+		stim1.amp = 1         
+		finitialize ()
+		tstop = 0.8
+		run()
+	
+		abc= 0			
+		if (q == parts) { abc=(dend[a].L-(q-1)*darabolas) }
+		if (q != parts)	{ abc=(darabolas) }
+
+
+		//spine felszín hatása a kiírt adatokra
+		//dend[a].L*basalspinesuruseg*basalspinefelsz			//adott dendrit teljes spinefelszíne
+		//abc/dend[a].L*dend[a].L*basalspinesuruseg*basalspinefelsz---> kiesik a dend[a].L---> abc*basalspinesuruseg*basalspinefelsz megadja a darabolt felszínre jutó spine felszínt
+
+
+		fprint ("%d %d %f %f %f %f %f %f %f %f\r\n", plusz, a, abc, (3.14*abc*dend[a].diam+abc*basalspinesuruseg*basalspinefelsz), (3.14*dend[a].L*dend[a].diam+dend[a].L*basalspinesuruseg*basalspinefelsz), dend[a].L/parts, distance(darabolashelye), log (dend[a].v(darabolashelye)/soma.v), (soma.v/dend[a].v(darabolashelye)), (soma.v/Rinput))
+
+  		}
+		
+	}
+
+
+
+for a = 0, nrsecapic {
+        access apic[a]
+        parts=1
+	abc=0
+
+	if (apic[a].L>darabolas) {
+		
+		parts=int (apic[a].L/darabolas)+1
+		print (parts)
+		if (parts>=2){
+			apic[a] nseg=3
+			if (parts>=3){
+				apic[a] nseg=5
+				if (parts>=5){
+					apic[a] nseg=7
+					if (parts>=7)   {
+							apic[a] nseg=9
+							if (parts>=9)   {
+								apic[a] nseg=11
+								if (parts>=11) {
+										apic[a] nseg=13
+										if (parts>=13) {
+											apic[a] nseg=15
+											if (parts>=15) {
+												apic[a] nseg=17
+												if (parts>=17) {
+														apic[a] nseg=19
+														if (parts>=19) {
+															apic[a] nseg=21
+															if (parts>=21) {
+																	apic[a] nseg=23
+																	}
+															}
+														}
+													}
+												}
+										}
+									}
+							}
+					     }
+				    }
+			    }
+		}	
+
+	access soma
+	distance()		
+
+	v_init = 0
+	finitialize (v_init)
+
+	for q = 1,parts {
+		access apic[a]
+		v_init = 0
+		finitialize (v_init)
+
+		darabolashelye=0	// darabolás helyét jelölõ változó, ami a parts aktuális értéke szerint kap értéket
+
+		if (parts==1) {
+			darabolashelye=0.5
+			}
+		if (parts!=1) {
+			darabolashelye=q*1/parts
+			}
+	
+		plusz=plusz+1
+		
+		objectvar stim1
+		apic[a] stim1=new IClamp(darabolashelye)
+        	stim1.del = 0		
+		stim1.dur = 6
+		stim1.amp = 1         
+		finitialize ()
+		tstop = 0.8
+		run()
+	
+		abc= 0			
+		if (q == parts) { abc=(apic[a].L-(q-1)*darabolas) }
+		if (q != parts)	{ abc=(darabolas) }
+
+
+		//spine felszín hatása a kiírt adatokra
+		//apic[a].L*apicalspinesuruseg*apicalspinefelsz			//adott dendrit teljes spinefelszíne
+		//abc/apic[a].L*apic[a].L*apicalspinesuruseg*apicalspinefelsz---> kiesik a apic[a].L---> abc*apicalspinesuruseg*apicalspinefelsz megadja a darabolt felszínre jutó spine felszínt
+
+
+		fprint ("%d %d %f %f %f %f %f %f %f %f\r\n", plusz, a, abc, (3.14*abc*apic[a].diam+abc*apicalspinesuruseg*apicalspinefelsz), (3.14*apic[a].L*apic[a].diam+apic[a].L*apicalspinesuruseg*apicalspinefelsz), apic[a].L/parts, distance(darabolashelye), log (apic[a].v(darabolashelye)/soma.v), (soma.v/apic[a].v(darabolashelye)), (soma.v/Rinput))
+
+  		}
+		
+	}
+
+wopen()
